@@ -1,0 +1,107 @@
+if defenv_reserv fatload_dev; then
+	true
+else
+	defenv
+fi
+
+#__MARKER__#
+#__PRE_ONBOARDING__#
+
+if test -z "${xambl_marker}"; then
+	setenv xambl_marker "loader"
+fi
+
+setenv xambl_boot_devtype
+setenv xambl_boot_dev
+for c in ${devtypehint} ${fatload_dev} mmc usb; do
+	if test -z "${xambl_boot_devtype}"; then
+		if test "$c" = "usb"; then
+			usb start
+		fi
+
+		for dev in 0 1 2 3 4 5 6 7 8; do
+			if test -z "${xambl_boot_devtype}"; then
+				if fatload ${c} ${dev}:1 ${loadaddr} xambl/${xambl_marker}; then
+					setenv xambl_boot_devtype ${c}
+					setenv xambl_boot_dev ${dev}
+				fi
+			fi
+		done
+	fi
+done
+
+if test -z "${xambl_boot_devtype}"; then
+	echo "onboarding media not found - defaulting to mmc 0:1"
+	setenv xambl_boot_devtype "mmc"
+	setenv xambl_boot_dev "0"
+else
+	echo "onboarding from ${xambl_boot_devtype} ${xambl_boot_dev}:1"
+fi
+
+setenv xambl_boot_part 1
+
+setenv boot_devtype "${xambl_boot_devtype}"
+setenv boot_dev "${xambl_boot_dev}"
+setenv boot_part "${xambl_boot_part}"
+
+setenv vendor_bootcmd "${bootcmd}"
+setenv bootvendor 'run storeargs; run vendor_bootcmd'
+setenv bootloader 'if test "${xambl_boot_devtype}" = "usb"; then usb start; fi; setenv boot_devtype "${xambl_boot_devtype}"; setenv boot_dev "${xambl_boot_dev}"; setenv boot_part "${xambl_boot_part}"; if fatload ${boot_devtype} ${boot_dev}:${boot_part} ${loadaddr} xambl/loader; then source ${loadaddr}; echo "error: bootloader returned"; else echo "error: could not load bootloader"; fi'
+
+if fatload ${boot_devtype} ${boot_dev}:${boot_part} ${loadaddr} xambl/config.ini; then
+	ini install
+	echo "Installing XAMBL..."
+
+	#__INSTALL__#
+
+	setenv bootcmd
+	if test "${vendorbootargs}" = "yes"; then
+		setenv bootcmd "run storeargs;"
+		echo "[X]"
+	else
+		echo "[ ]"
+	fi
+	echo " Vendor Boot args"
+
+	setenv xambl_vendor true
+	setenv xambl_reset true
+
+	if test "${fallbacktovendorboot}" = "yes"; then
+		setenv xambl_vendor "run bootvendor;"
+		echo "[X]"
+	else
+		echo "[ ]"
+	fi
+	echo " Fallback to Vendor Boot"
+
+	if test "${rebootonfailure}" = "yes"; then
+		setenv xambl_reset "reset;"
+		echo "[X]"
+	else
+		echo "[ ]"
+	fi
+	echo " Reset on failure"
+
+	setenv xambl_boot 'setenv stop 0; run bootloader; if test "${stop}" != "1"; then run xambl_vendor; run xambl_reset; fi'
+	setenv bootcmd "${bootcmd} run xambl_boot;"
+
+	if test "${persistent}" = "yes"; then
+		saveenv
+		echo "[X]"
+	else
+		echo "[ ]"
+	fi
+	echo " Persistent"
+
+	printenv xambl_boot
+	printenv bootcmd
+
+	echo "Completed installation! Running bootcmd"
+
+	#__PRE_LOADER__#
+	run bootcmd
+	#__POST_LOADER__#
+else
+	echo "error: could not load config.ini - booting into vendor system"
+	run bootvendor
+fi
