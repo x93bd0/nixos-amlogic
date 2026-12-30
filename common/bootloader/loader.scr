@@ -134,7 +134,7 @@ if test -z "${error}"; then
 	printenv bootargs
 
 	setenv error "boot started, but the OS never confirmed it"
-	run save_skip || error "could not write skip marker"
+	run save_skip || setenv error "could not write skip marker"
 
 	#__LOADER_PREBOOT__#
 	if test -n "${dtb_av}"; then
