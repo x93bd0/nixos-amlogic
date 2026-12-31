@@ -11,6 +11,14 @@ if test -z "${xambl_marker}"; then
 	setenv xambl_marker "loader"
 fi
 
+if test -z "${xambl_scandevs}"; then
+	setenv xambl_scandevs "0 1 2 3 4 5 6 7 8"
+fi
+
+if test -z "${xambl_scanparts}"; then
+	setenv xambl_scanparts "1 2 3 4 5 6 7 8"
+fi
+
 setenv xambl_boot_devtype
 setenv xambl_boot_dev
 for c in ${devtypehint} ${fatload_dev} mmc usb; do
@@ -19,13 +27,16 @@ for c in ${devtypehint} ${fatload_dev} mmc usb; do
 			usb start
 		fi
 
-		for dev in 0 1 2 3 4 5 6 7 8; do
-			if test -z "${xambl_boot_devtype}"; then
-				if fatload ${c} ${dev}:1 ${loadaddr} xambl/${xambl_marker}; then
-					setenv xambl_boot_devtype ${c}
-					setenv xambl_boot_dev ${dev}
+		for dev in ${xambl_scandevs}; do
+			for part in ${xambl_scanparts}; do
+				if test -z "${xambl_boot_devtype}"; then
+					if fatload ${c} ${dev}:${part} ${loadaddr} xambl/${xambl_marker}; then
+						setenv xambl_boot_devtype ${c}
+						setenv xambl_boot_dev ${dev}
+						setenv xambl_boot_part ${part}
+					fi
 				fi
-			fi
+			done
 		done
 	fi
 done
@@ -34,11 +45,10 @@ if test -z "${xambl_boot_devtype}"; then
 	echo "onboarding media not found - defaulting to mmc 0:1"
 	setenv xambl_boot_devtype "mmc"
 	setenv xambl_boot_dev "0"
+	setenv xambl_boot_part "1"
 else
-	echo "onboarding from ${xambl_boot_devtype} ${xambl_boot_dev}:1"
+	echo "onboarding from ${xambl_boot_devtype} ${xambl_boot_dev}:${xambl_boot_part}"
 fi
-
-setenv xambl_boot_part 1
 
 setenv boot_devtype "${xambl_boot_devtype}"
 setenv boot_dev "${xambl_boot_dev}"
